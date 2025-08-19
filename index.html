@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Algoritmo Genético - Selección de Variables en Regresión Lineal Múltiple</title>
+    <!-- Bootstrap CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <!-- CSS Personalizado -->
+    <link rel="stylesheet" href="style.css">
+  </head>
+  <body>
+    <div class="header">
+      <div class="container">
+        <h1 class="text-center">Algoritmo Genético para Selección de Variables</h1>
+        <p class="text-center mb-0">Regresión Lineal Múltiple: Optimización de R² Ajustada</p>
+      </div>
+    </div>
+    
+    <div class="container">
+      <div class="card">
+        <div class="card-header">
+          <h4 class="mb-0">Carga de Datos</h4>
+        </div>
+        <div class="card-body">
+            <div class="row mb-3">
+              <div class="col-md-6">
+              <label for="fileInput" class="form-label">Seleccionar Archivo (Excel o CSV):</label>
+              <input type="file" class="form-control" id="fileInput" accept=".xlsx, .csv">
+              <div class="invalid-feedback">Por favor seleccione un archivo Excel (.xlsx) o CSV.</div>
+              </div>
+            <div class="col-md-6 d-flex align-items-end">
+              <button id="loadDataBtn" class="btn btn-primary">
+                <i class="fas fa-upload me-2"></i>Cargar Datos
+              </button>
+              <div class="spinner-container" id="loadDataSpinner">
+                  <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Cargando...</span>
+                  </div>
+                </div>
+              </div>
+                </div>
+
+          <div id="dataPreview" style="display: none;">
+            <hr>
+            <h5>Datos Cargados</h5>
+            <div class="row">
+              <div class="col-md-6">
+              <div class="mb-3">
+                  <label for="targetVariable" class="form-label">Variable Objetivo (Y):</label>
+                  <select class="form-control" id="targetVariable">
+                    <!-- Opciones cargadas dinámicamente -->
+                  </select>
+              </div>
+                  </div>
+              <div class="col-md-6">
+                <p class="fw-bold mb-2">Variables Predictoras Disponibles:</p>
+                <div id="predictorsList" class="border p-3 rounded" style="max-height: 150px; overflow-y: auto;">
+                  <!-- Lista de variables predictoras -->
+                </div>
+                <p class="text-muted mt-2"><small>Total: <span id="predictorsCount">0</span> variables</small></p>
+              </div>
+            </div>
+            <div class="table-responsive mt-3">
+              <h6>Vista Previa de Datos:</h6>
+              <table class="table table-sm table-bordered table-hover" id="dataTable">
+                    <thead>
+                  <!-- Cabecera generada dinámicamente -->
+                </thead>
+                <tbody>
+                  <!-- Datos de muestra generados dinámicamente -->
+                    </tbody>
+                  </table>
+              <p class="text-muted"><small>Mostrando primeras 5 filas de <span id="totalRows">0</span> registros</small></p>
+                </div>
+                  </div>
+                </div>
+              </div>
+<!-- Agregar después del div dataPreview -->
+<div class="card mt-4" id="calculationExplanation" style="display: none;">
+    <div class="card-header">
+        <h4 class="mb-0">Explicación del Cálculo de R² y R² Ajustada</h4>
+    </div>
+    <div class="card-body">
+        <div class="row">
+            <div class="col-md-6">
+                <h5>Cálculo de R²</h5>
+                <p>El coeficiente de determinación (R²) mide la proporción de la varianza en la variable dependiente que es predecible a partir de las variables independientes.</p>
+                <div class="formula-container">
+                    <p><strong>R² = (SSE / SST)</strong></p>
+                    <p>Donde:</p>
+                    <ul>
+                        <li><strong>SSE</strong> (Suma de cuadrados del error): Suma de los cuadrados de las diferencias entre los valores observados y los valores predichos.</li>
+                        <li><strong>SST</strong> (Suma total de cuadrados): Suma de los cuadrados de las diferencias entre los valores observados y su media.</li>
+                    </ul>
+                </div>
+            </div>
+            <div class="col-md-6">
+                <h5>Cálculo de R² Ajustada</h5>
+                <p>El coeficiente de determinación ajustado (R² ajustada) modifica el R² para tener en cuenta el número de variables en el modelo.</p>
+                <div class="formula-container">
+                    <p><strong>R² ajustada = 1 - [(1 - R²)(n - 1) / (n - p - 1)]</strong></p>
+                    <p>Donde:</p>
+                    <ul>
+                        <li><strong>n</strong>: Número de observaciones (registros)</li>
+                        <li><strong>p</strong>: Número de variables predictoras</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+        <div class="alert alert-info mt-3">
+            <p><strong>Interpretación:</strong></p>
+            <ul>
+                <li>R² varía entre 0 y 1, donde 1 indica que el modelo explica toda la variabilidad de los datos.</li>
+                <li>R² ajustada penaliza la inclusión de variables predictoras que no mejoran significativamente el modelo.</li>
+                <li>Para este algoritmo, un individuo (combinación de variables) tiene un fitness válido solo si su R² ajustada está entre los valores mínimo y máximo configurados.</li>
+            </ul>
+        </div>
+    </div>
+</div>
+      <!-- Parámetros del Algoritmo -->
+      <div class="card mt-4" id="parametersCard" style="display: none;">
+            <div class="card-header">
+          <h4 class="mb-0">Parámetros del Algoritmo</h4>
+            </div>
+        <div class="card-body">
+          <div class="row">
+            <div class="col-md-4 mb-3">
+              <label for="minR2" class="form-label">R² Ajustada Mínima:</label>
+              <input type="number" class="form-control" id="minR2" min="0" max="0.99" step="0.01" value="0.6">
+              <div class="invalid-feedback">Valor debe estar entre 0 y 0.99.</div>
+              </div>
+            <div class="col-md-4 mb-3">
+              <label for="maxR2" class="form-label">R² Ajustada Máxima:</label>
+              <input type="number" class="form-control" id="maxR2" min="0.01" max="0.99" step="0.01" value="0.99">
+              <div class="invalid-feedback">Valor debe estar entre 0.01 y 0.99.</div>
+                  </div>
+            <div class="col-md-4 mb-3">
+              <label for="populationSize" class="form-label">Tamaño de la Población:</label>
+              <input type="number" class="form-control" id="populationSize" min="2" max="50" step="2" value="10">
+              <div class="invalid-feedback">Valor debe ser un número par entre 2 y 50.</div>
+                </div>
+              </div>
+
+          <div class="row">
+            <div class="col-md-4 mb-3">
+              <label for="crossoverProb" class="form-label">Probabilidad de Cruce (pc):</label>
+              <input type="number" class="form-control" id="crossoverProb" min="0.65" max="0.80" step="0.01" value="0.75">
+              <div class="invalid-feedback">Valor debe estar entre 0.65 y 0.80.</div>
+            </div>
+            <div class="col-md-4 mb-3">
+              <label for="mutationProb" class="form-label">Probabilidad de Mutación (pm):</label>
+              <input type="number" class="form-control" id="mutationProb" min="0" max="0.05" step="0.001" value="0.01">
+              <div class="invalid-feedback">Valor debe estar entre 0 y 0.05.</div>
+                </div>
+            <div class="col-md-4 mb-3">
+              <label for="numGenerations" class="form-label">Número de Generaciones:</label>
+              <input type="number" class="form-control" id="numGenerations" min="1" max="100" step="1" value="10">
+              <div class="invalid-feedback">Valor debe estar entre 1 y 100.</div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+      <!-- Algoritmo Genético -->
+      <div class="row mt-4" id="algorithmSection" style="display: none;">
+        <!-- Sección 1: Inicialización -->
+        <div class="col-12 mb-5">
+          <div class="card section-card">
+            <div class="card-header">
+              <h5 class="mb-0">Paso 1: Inicializar Población</h5>
+            </div>
+            <div class="card-body p-4">
+              <p>Genera individuos aleatorios (cadenas binarias) donde cada bit representa si una variable predictora es seleccionada (1) o no (0).</p>
+              <div class="d-flex align-items-center">
+                <button id="initializeBtn" class="btn btn-primary">
+                  <i class="fas fa-random me-2"></i>Inicializar Población
+                </button>
+                <div class="spinner-container" id="initializeSpinner">
+                  <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Cargando...</span>
+                  </div>
+                </div>
+              </div>
+              <div class="result-section" id="initializeResult" style="display: none;">
+                <hr>
+                <h6>Población Inicial:</h6>
+                <div class="table-responsive">
+                  <table class="table table-striped table-hover">
+                    <thead>
+                      <tr>
+                        <th>Índice</th>
+                        <th>Genotipo</th>
+                        <th>Variables Seleccionadas</th>
+                        <th>R²</th>
+                        <th>R² Ajustada</th>
+                        <th>Fitness</th>
+                      </tr>
+                    </thead>
+                    <tbody id="initializeTable">
+                      <!-- Filas de tabla dinámicas -->
+                    </tbody>
+                    </table>
+                  </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+        <!-- Sección 2: Selección -->
+        <div class="col-12 mb-5">
+          <div class="card section-card">
+            <div class="card-header">
+              <h5 class="mb-0">Paso 2: Selección por Torneo</h5>
+            </div>
+            <div class="card-body p-4">
+              <p>Forma la misma cantidad de torneos que el número de individuos y, de cada torneo, selecciona el individuo con mayor fitness.</p>
+              <div class="d-flex align-items-center">
+                <button id="selectionBtn" class="btn btn-primary" disabled>
+                  <i class="fas fa-trophy me-2"></i>Selección por Torneo
+                </button>
+                <div class="spinner-container" id="selectionSpinner">
+                  <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Cargando...</span>
+                  </div>
+                </div>
+              </div>
+              <div class="result-section" id="selectionResult" style="display: none;">
+                <hr>
+                <h6>Individuos Seleccionados:</h6>
+                <div class="table-responsive">
+                  <table class="table table-striped table-hover">
+                    <thead>
+                      <tr>
+                        <th>Índice</th>
+                        <th>Genotipo</th>
+                        <th>Variables Seleccionadas</th>
+                        <th>R²</th>
+                        <th>R² Ajustada</th>
+                        <th>Fitness</th>
+                      </tr>
+                    </thead>
+                    <tbody id="selectionTable">
+                      <!-- Filas de tabla dinámicas -->
+                    </tbody>
+                  </table>
+            </div>
+
+                <div class="tournament-details mt-3" id="tournamentDetails">
+                  <h6><i class="fas fa-info-circle me-2"></i>Detalles de los Torneos:</h6>
+                  <div id="tournamentPairs">
+                    <!-- Detalles de torneos -->
+          </div>
+        </div>
+      </div>
+    </div>
+      </div>
+        </div>
+
+        <!-- Sección 3: Cruce -->
+        <div class="col-12 mb-5">
+          <div class="card section-card">
+            <div class="card-header">
+              <h5 class="mb-0">Paso 3: Cruce</h5>
+            </div>
+            <div class="card-body p-4">
+              <p>Realiza el cruce de dos puntos entre parejas de individuos según la probabilidad definida.</p>
+              <div class="d-flex align-items-center">
+                <button id="crossoverBtn" class="btn btn-primary" disabled>
+                  <i class="fas fa-exchange-alt me-2"></i>Realizar Cruce
+                </button>
+                <div class="spinner-container" id="crossoverSpinner">
+                  <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Cargando...</span>
+                  </div>
+                </div>
+              </div>
+              <div class="result-section" id="crossoverResult" style="display: none;">
+                <hr>
+                <h6>Población Después del Cruce:</h6>
+                <div class="table-responsive">
+                  <table class="table table-striped table-hover">
+                    <thead>
+                      <tr>
+                        <th>Índice</th>
+                        <th>Genotipo</th>
+                        <th>Variables Seleccionadas</th>
+                        <th>R²</th>
+                        <th>R² Ajustada</th>
+                        <th>Fitness</th>
+                      </tr>
+                    </thead>
+                    <tbody id="crossoverTable">
+                      <!-- Filas de tabla dinámicas -->
+                    </tbody>
+                  </table>
+                </div>
+
+                <div class="crossover-details mt-3" id="crossoverDetails">
+                  <h6><i class="fas fa-info-circle me-2"></i>Detalles del Proceso de Cruce:</h6>
+                  <div id="crossoverPairs">
+                    <!-- Detalles de cruce -->
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sección 4: Mutación -->
+        <div class="col-12 mb-5">
+          <div class="card section-card">
+            <div class="card-header">
+              <h5 class="mb-0">Paso 4: Mutación (bit flip)</h5>
+            </div>
+            <div class="card-body p-4">
+              <p>Modifica aleatoriamente los bits de los individuos acorde a la probabilidad de mutación.</p>
+              <div class="d-flex align-items-center">
+                <button id="mutationBtn" class="btn btn-primary" disabled>
+                  <i class="fas fa-dna me-2"></i>Aplicar Mutación
+                </button>
+                <div class="spinner-container" id="mutationSpinner">
+                  <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Cargando...</span>
+                  </div>
+                </div>
+              </div>
+              <div class="result-section" id="mutationResult" style="display: none;">
+                <hr>
+                <h6>Población Después de la Mutación:</h6>
+                <div class="table-responsive">
+                  <table class="table table-striped table-hover">
+                    <thead>
+                      <tr>
+                        <th>Índice</th>
+                        <th>Genotipo</th>
+                        <th>Variables Seleccionadas</th>
+                        <th>R²</th>
+                        <th>R² Ajustada</th>
+                        <th>Fitness</th>
+                        <th>Mutado</th>
+                      </tr>
+                    </thead>
+                    <tbody id="mutationTable">
+                      <!-- Filas de tabla dinámicas -->
+                    </tbody>
+                  </table>
+                </div>
+
+                <div class="mutation-details mt-3" id="mutationDetails">
+                  <h6><i class="fas fa-info-circle me-2"></i>Detalles de la Mutación:</h6>
+                  <div id="mutationPairs">
+                    <!-- Detalles de mutación -->
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sección 5: Nueva Generación -->
+        <div class="col-12 mb-5">
+          <div class="card section-card">
+            <div class="card-header">
+              <h5 class="mb-0">Paso 5: Reemplazo (Nueva Generación)</h5>
+            </div>
+            <div class="card-body p-4">
+              <p>Una vez aplicada la mutación, forma la nueva generación a partir de los individuos mutados.</p>
+              <div class="d-flex align-items-center">
+                <button id="newGenBtn" class="btn btn-primary" disabled>
+                  <i class="fas fa-sync-alt me-2"></i>Formar Nueva Generación
+                </button>
+                <div class="spinner-container" id="newGenSpinner">
+                  <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Cargando...</span>
+                  </div>
+                </div>
+              </div>
+              <div class="result-section" id="newGenResult" style="display: none;">
+                <hr>
+                <div class="alert alert-success">
+                  <i class="fas fa-check-circle me-2"></i>La nueva generación ha sido formada con éxito.
+                </div>
+                <h6>Nueva Generación:</h6>
+                <div class="table-responsive">
+                  <table class="table table-striped table-hover">
+                    <thead>
+                      <tr>
+                        <th>Índice</th>
+                        <th>Genotipo</th>
+                        <th>Variables Seleccionadas</th>
+                        <th>R²</th>
+                        <th>R² Ajustada</th>
+                        <th>Fitness</th>
+                      </tr>
+                    </thead>
+                    <tbody id="newGenTable">
+                      <!-- Filas de tabla dinámicas -->
+                    </tbody>
+                  </table>
+                </div>
+
+                <div class="best-individual mt-3" id="bestIndividual">
+                  <h6><i class="fas fa-trophy me-2 text-warning"></i>Mejor Individuo:</h6>
+                  <div id="bestIndividualDetails">
+                    <!-- Detalles del mejor individuo -->
+                  </div>
+                  <h6 class="mt-4"><i class="fas fa-history me-2"></i>Historial de Mejores Individuos por Generación:</h6>
+                  <div class="table-responsive">
+                    <table class="table table-striped table-bordered mt-2">
+                      <thead>
+                        <tr>
+                          <th>Generación</th>
+                          <th>Variables Seleccionadas</th>
+                          <th>R²</th>
+                          <th>R² Ajustada</th>
+                          <th>Fitness</th>
+                        </tr>
+                      </thead>
+                      <tbody id="bestGenerationTable">
+                        <!-- Historial de mejores individuos -->
+                      </tbody>
+                    </table>
+                  </div>
+                  <div id="historyOverallBest" class="alert alert-success mt-4" style="display:none; border-left:5px solid var(--secondary-color);">
+                    <h6><i class="fas fa-crown me-2 text-warning"></i>Mejor Modelo del Historial:</h6>
+                    <div id="bestModelDetails"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Sección 6: Ejecución Automática -->
+        <div class="col-12 mb-5">
+          <div class="card section-card">
+            <div class="card-header">
+              <h5 class="mb-0">Paso 6: Ejecución Automática</h5>
+            </div>
+            <div class="card-body p-4">
+              <p>Ejecuta el algoritmo genético completo automáticamente por múltiples generaciones.</p>
+              <div class="d-flex align-items-center">
+                <button id="autoRunBtn" class="btn btn-primary">
+                  <i class="fas fa-play me-2"></i>Ejecutar Automático
+                </button>
+                <div class="spinner-container" id="autoRunSpinner">
+                  <div class="spinner-border text-primary" role="status">
+                    <span class="visually-hidden">Cargando...</span>
+                  </div>
+                </div>
+              </div>
+              <div class="result-section" id="autoRunResult" style="display: none;">
+                <hr>
+                <div class="alert alert-info" id="autoRunStatus">
+                  <i class="fas fa-info-circle me-2"></i>Generación <span id="currentRunCount">0</span> de <span id="totalRunCount">0</span>
+                </div>
+                <h6>Historial de Mejores Individuos:</h6>
+                <div class="table-responsive">
+                  <table class="table table-striped table-hover">
+                    <thead>
+                      <tr>
+                        <th>Generación</th>
+                        <th>Variables Seleccionadas</th>
+                        <th>R²</th>
+                        <th>R² Ajustada</th>
+                        <th>Fitness</th>
+                      </tr>
+                    </thead>
+                    <tbody id="bestIndividualsTable">
+                      <!-- Historial de ejecuciones automáticas-->
+                    </tbody>
+                  </table>
+                </div>
+                <div id="autoRunBestModel" class="alert alert-success mt-4" style="display:none;">
+                  <h6><i class="fas fa-crown me-2 text-warning"></i>Mejor Modelo Encontrado:</h6>
+                  <div id="autoRunBestModelDetails"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    
+    <footer class="footer">
+      <div class="container">
+        <p class="mb-0">Solis Pardo Marco Antonio | Espinoza Brindis Jonathan</p>
+      </div>
+    </footer>
+
+    <!-- Bootstrap Bundle with Popper -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- XLSX.js para manejo de archivos Excel -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- PapaParse para CSV -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.2/papaparse.min.js"></script>
+    <!-- Simple Statistics para cálculos estadísticos -->
+    <script src="https://unpkg.com/simple-statistics@7.8.3/dist/simple-statistics.min.js"></script>
+    <!-- JavaScript Local -->
+    <script src="script.js"></script>
+  </body>
+</html>
